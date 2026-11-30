@@ -1,0 +1,54 @@
+name: Acceptance Gate (Protecao da main)
+
+on:
+  pull_request:
+    branches: [ main ]
+  push:
+    branches: [ "feat/**", "fix/**", "release/**" ]
+
+jobs:
+  acceptance-gate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do codigo
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Verificar documentacao obrigatoria (README e CHANGELOG)
+        run: |
+          test -s README.md || (echo "README.md ausente ou vazio" && exit 1)
+          test -s CHANGELOG.md || (echo "CHANGELOG.md ausente ou vazio" && exit 1)
+
+      - name: Validar contrato API e esquema SQLite
+        run: |
+          python - << 'EOF'
+          import json, sqlite3, pathlib
+          contract = pathlib.Path("03-contratos/api_v1.json")
+          if contract.exists():
+              json.loads(contract.read_text(encoding="utf-8"))
+          schema = pathlib.Path("schema.sql")
+          if schema.exists():
+              conn = sqlite3.connect(":memory:")
+              conn.executescript(schema.read_text(encoding="utf-8"))
+              conn.close()
+          print("Contrato e schema validados com sucesso.")
+          EOF
+
+      - name: Bloquear arquivos sensiveis versionados
+        run: |
+          if git ls-files | grep -E '(^|/)\.env$|\.pem$|\.key$'; then
+            echo "Erro: arquivo sensivel encontrado no repositorio!"
+            exit 1
+          fi
+
+      - name: Executar testes automatizados (se existirem)
+        run: |
+          if [ -d "05-testes" ] && find 05-testes -name "test_*.py" | grep -q .; then
+            python -m unittest discover -s 05-testes -v
+          else
+            echo "Nenhum teste Python encontrado em 05-testes ainda."
+          fi

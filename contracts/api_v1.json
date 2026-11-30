@@ -1,0 +1,16 @@
+{
+  "contract_version": "1.0.0",
+  "status": "draft",
+  "base_url_local": "http://127.0.0.1:8000/api/v1",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/health",
+      "description": "Verificacao de saude para smoke test no Windows",
+      "response_200": {
+        "status": "ok",
+        "version": "1.0.0"
+      }
+    }
+  ]
+}
